@@ -30,6 +30,11 @@
         "required": false,
         "default": "admin@example.com"
       },
+      "SYSTEM_PROXY_RANGE": {
+        "description": "Behind a proxy/load balancer: comma list of its CIDRs, whose X-Forwarded-* headers Traefik trusts (empty = none)",
+        "required": false,
+        "default": ""
+      },
       "K3S_TRAEFIK_ACME_STAGING": {
         "description": "Use Let's Encrypt's staging environment (true/false)",
         "required": false,

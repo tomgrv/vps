@@ -222,6 +222,22 @@ setup() {
     [ "$output" = "10.0.0.5" ]
 }
 
+@test "public-ip: SYSTEM_PUBLIC_IP wins over the default route (behind a proxy, load balancer or NAT), and feeds the nip.io domain" {
+    mkdir -p "$work/bin"
+    printf '#!/bin/sh\necho "1.1.1.1 via 10.0.0.1 dev eth0 src 10.0.0.5"\n' >"$work/bin/ip"
+    chmod +x "$work/bin/ip"
+    PATH="$work/bin:$PATH" SYSTEM_PUBLIC_IP=203.0.113.9 run sh "$SCRIPT" public-ip
+    [ "$output" = "203.0.113.9" ]
+    PATH="$work/bin:$PATH" SYSTEM_PUBLIC_IP=203.0.113.9 run sh "$SCRIPT" external-domain
+    [ "$output" = "203-0-113-9.nip.io" ]
+}
+
+@test "access-route: SYSTEM_PROXY_TLS=terminated leaves public routes without a Let's Encrypt resolver" {
+    SYSTEM_PROXY_TLS=terminated SYSTEM_EXTERNAL_DOMAIN=apps.example.com run sh "$SCRIPT" access-route alpha
+    [[ "$output" == *"route_access='public'"* ]]
+    [[ "$output" == *"route_certresolver=''"* ]]
+}
+
 @test "everything persisted lands in the one network file; unset-access drops only the access choices" {
     sh "$SCRIPT" set-internal-interface wg0 >/dev/null 2>&1
     sh "$SCRIPT" set-external-domain apps.example.com

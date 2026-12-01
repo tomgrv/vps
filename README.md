@@ -119,6 +119,9 @@ need and remembers your answers in `/etc/vps.env`.
 | `K3S_TRAEFIK_ACME_EMAIL`                      | placeholder                              | Let's Encrypt contact email: set a real one                                         |
 | `K3S_TRAEFIK_ACME_STAGING`                    | `true`                                   | `false` for trusted Let's Encrypt certificates                                      |
 | `SYSTEM_EXTERNAL_DOMAIN`                      | nip.io fallback                          | Wildcard DNS domain for apps that need subdomains                                   |
+| `SYSTEM_PUBLIC_IP`                            | default route's source address           | Behind a proxy/load balancer/NAT: the address the internet reaches the VPS on       |
+| `SYSTEM_PROXY_RANGE`                          | unset                                    | Behind a proxy/load balancer: its CIDRs; Traefik trusts their `X-Forwarded-*`       |
+| `SYSTEM_PROXY_TLS`                            | unset                                    | `terminated` when the proxy holds the certificates: no Let's Encrypt on public routes |
 | `<NAME>_PORT`                                 | per step                                 | Override a port for one run, e.g. `COCKPIT_HTTPS_PORT`                              |
 
 To keep a set of inputs in a file instead, use `/etc/vps-setup.env`
@@ -146,6 +149,16 @@ network, so join the same tailnet first. To check from outside,
 `curl -m 5 http://<public-ip>:9083` must time out.
 
 The [`vps-access`](vps-access/README.md) step confirms each service's choice (and the DNS domains) on a terminal.
+
+### Behind a proxy, load balancer or firewall
+
+When the VPS is not directly on the internet (cloud load balancer, NAT, reverse proxy, provider firewall), three things differ:
+
+- **Its address.** The VPS only sees a private address, so tell it the one the internet uses: `SYSTEM_PUBLIC_IP=203.0.113.9`. It feeds the nip.io domain and every summary; point your DNS there too.
+- **Client IP and scheme.** Traefik drops `X-Forwarded-For`/`-Proto` from sources it does not trust, so apps would see the proxy and plain HTTP. Set `SYSTEM_PROXY_RANGE=<proxy CIDRs>` (comma list) and re-run `svc-k3s`.
+- **Certificates.** Let's Encrypt (HTTP-01) works only if the proxy passes port 80 through untouched. If the proxy terminates TLS and holds the certificate, set `SYSTEM_PROXY_TLS=terminated` and public routes request none; re-run the app steps.
+
+Let the proxy and the firewall pass TCP 80/443 (and SSH). Internal routes stay internal: the `internal-only` middleware checks the connection's source address, so what arrives through the proxy is refused. Keep the proxy off this host: a local one (source `127.0.0.1`) counts as an internal client.
 
 Every service is reachable one of three ways. Coder, Rancher and the apps pick
 **public or internal, never both**; the private ports are a separate, local access.

@@ -2,7 +2,7 @@
 # vps-network <command> [args...] - the network facts and state of this VPS, in
 # one place (a script, not a step): where it is reachable, which interface
 # carries the internal network, which ports every step declares. Commands:
-#   public-ip                       public IPv4 (behind NAT: what an echo service sees)
+#   public-ip                       public IPv4: SYSTEM_PUBLIC_IP (behind a proxy/load balancer/NAT), else the default route's source
 #   internal-interface               interface carrying the internal network (private-port services)
 #   internal-address                 its first IPv4 address (empty until it has one)
 #   summary-host                    that address, else <internal-ip>, for the summaries
@@ -76,8 +76,10 @@ get_port_override() {
     eval "printf '%s' \"\${$var:-}\""
 }
 
-# get_public_ip: the instance address, the source of the default route.
+# get_public_ip: SYSTEM_PUBLIC_IP (the address clients or the proxy/load balancer/NAT in front
+# reach: the instance itself only sees a private one), else the source of the default route.
 get_public_ip() {
+    [ -z "${SYSTEM_PUBLIC_IP:-}" ] || { printf '%s' "$SYSTEM_PUBLIC_IP" && return 0; }
     ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}' || true
 }
 
@@ -253,7 +255,9 @@ get_access_route() {
 
     access="$(get_visibility "$1")"
     case "$access" in
-        public) middlewares="" certresolver="letsencrypt" ;;
+        # a proxy that terminates TLS holds the certificate: Let's Encrypt here could not validate through it
+        public) middlewares="" certresolver="letsencrypt"
+            [ "${SYSTEM_PROXY_TLS:-}" != "terminated" ] || certresolver="" ;;
         internal) middlewares="kube-system-internal-only@kubernetescrd" certresolver="" ;;
         *) echo "vps-network: $1 must be public or internal (got '${access}')" >&2 && echo 'exit 1' && return 0 ;;
     esac

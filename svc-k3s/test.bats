@@ -65,6 +65,14 @@ DIR="$REPO_ROOT/svc-k3s"
     grep -q 'redirectScheme' "$DIR/helm/redirect-middleware.yaml"
     grep -q 'kube-apply "\$(dirname "\$0")/helm/internal-middleware.yaml"' "$DIR/run.sh"
 }
+@test "behind a proxy: its CIDRs are validated, then trusted for X-Forwarded-* on both entrypoints" {
+    grep -q 'SYSTEM_PROXY_RANGE must be comma separated CIDRs' "$DIR/run.sh"
+    grep -q 'PROXY_RANGE="\$PROXY_RANGE"' "$DIR/run.sh"
+    [ "$(grep -c 'trustedIPs: \[\${PROXY_RANGE}\]' "$DIR/helm/traefik-config.yaml")" -eq 2 ]
+    run node -e "const i = require('$DIR/package.json').config.inputs.SYSTEM_PROXY_RANGE; process.exit(i && i.required === false ? 0 : 1)"
+    [ "$status" -eq 0 ]
+}
+
 @test "the kubeconfig is owner-only (it holds the cluster admin credentials)" {
     grep -q 'chmod 600 "\$kubeconfig_path"' "$DIR/run.sh"
     ! grep -q 'chmod 6[4-7][0-7] "\$kubeconfig_path"' "$DIR/run.sh"

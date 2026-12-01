@@ -16,7 +16,7 @@ vps-network <command> [args...]
 
 | Command                                                       | Prints / does                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `public-ip`                                                   | the instance address: the source address of the default route                                                                                                                                                                                                        |
+| `public-ip`                                                   | `SYSTEM_PUBLIC_IP` (the address a proxy/load balancer/NAT in front exposes), else the source address of the default route                                                                                                                                           |
 | `internal-interface`                                          | the interface carrying the internal network (private-port services) (`SYSTEM_INTERNAL_INTERFACE`, else the persisted one)                                                                                                                                            |
 | `internal-address`                                            | its first IPv4 address (empty until it has one)                                                                                                                                                                                                                      |
 | `summary-host`                                                | that address, else `<internal-ip>`, for the steps' summaries                                                                                                                                                                                                         |
@@ -44,7 +44,7 @@ vps-network <command> [args...]
 ## Environment
 
 `VPS_SETUP_ROOT` / `ZZ_SETUP_ROOT` (the checkout holding the steps; default: the one the script sits in),
-`SYSTEM_NETWORK_FILE`, `SYSTEM_INTERNAL_INTERFACE`, `SYSTEM_EXTERNAL_DOMAIN`. The three files older versions wrote (`vps-internal-access.env`, `vps-external-domain.env`, `vps-access.env`) are folded into `/etc/vps-network.env` on the first run and removed.
+`SYSTEM_NETWORK_FILE`, `SYSTEM_INTERNAL_INTERFACE`, `SYSTEM_EXTERNAL_DOMAIN`, `SYSTEM_PUBLIC_IP`, and `SYSTEM_PROXY_TLS=terminated` (`access-route` then returns no certresolver for public routes). The three files older versions wrote (`vps-internal-access.env`, `vps-external-domain.env`, `vps-access.env`) are folded into `/etc/vps-network.env` on the first run and removed.
 
 ## Tests
 

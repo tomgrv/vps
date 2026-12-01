@@ -58,6 +58,8 @@ Every step summary has the same paragraph (`vps-network summary-block`): a `Publ
 | Variable                 | Required | Default   | Description                                                                                                                                                          |
 | ------------------------ | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SYSTEM_INTERNAL_APPS`   | no       | _(unset)_ | Comma list of the apps served on the internal network only (e.g. `rancher,coder`); overrides the menu and each app's default                                         |
+| `SYSTEM_PUBLIC_IP`       | no       | _(unset)_ | Behind a proxy/load balancer/NAT: the address the internet reaches this VPS on (default: the default route's source). Used for the nip.io fallback and the DNS check |
+| `SYSTEM_PROXY_TLS`       | no       | _(unset)_ | `terminated` when a proxy in front holds the certificates: public routes get no Let's Encrypt resolver |
 | `SYSTEM_PUBLIC_APPS`     | no       | _(unset)_ | Comma list of the apps served on the server IP; overrides the menu and each app's default                                                                            |
 | `SYSTEM_EXTERNAL_DOMAIN` | no       | _(unset)_ | Wildcard DNS domain pointing at this VPS (e.g. `apps.example.com` for `*.apps.example.com`); empty = `<public-ip>.nip.io` fallback. Validated and saved by this step |
 | `SYSTEM_INTERNAL_DOMAIN` | no       | _(unset)_ | Domain pointing at the internal address, for internal services; empty = the external domain                                                                          |

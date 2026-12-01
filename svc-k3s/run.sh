@@ -89,8 +89,19 @@ up() {
         TRAEFIK_ACME_CASERVER="https://acme-staging-v02.api.letsencrypt.org/directory"
     fi
 
+    # Behind a proxy/load balancer: trust its X-Forwarded-* headers (client IP, https) from these sources only.
+    # Validated: it is written into YAML.
+    case "${SYSTEM_PROXY_RANGE:-}" in
+        *[!0-9A-Fa-f:./,]*) zz-log e "SYSTEM_PROXY_RANGE must be comma separated CIDRs like 10.0.0.0/8,203.0.113.7/32 (got '${SYSTEM_PROXY_RANGE}')." && exit 1 ;;
+    esac
+    PROXY_RANGE="$(printf '%s' "${SYSTEM_PROXY_RANGE:-}" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')"
+    # internal-only checks the connection's source, and loopback is in the internal range: a proxy on this host would let the internet through.
+    case ",${SYSTEM_PROXY_RANGE:-}," in
+        *",127."* | *",::1"*) zz-log w "SYSTEM_PROXY_RANGE includes loopback: a proxy on this host reaches internal routes as an internal client. Run the proxy off this host." ;;
+    esac
+
     zz-log i "Configuring Traefik (public ingress on 80/443, Let's Encrypt, dashboard on ${K3S_TRAEFIK_DASHBOARD_PORT})..."
-    kube-apply "$(dirname "$0")/helm/traefik-config.yaml" K3S_TRAEFIK_DASHBOARD_PORT="$K3S_TRAEFIK_DASHBOARD_PORT" K3S_TRAEFIK_ACME_EMAIL="$K3S_TRAEFIK_ACME_EMAIL" TRAEFIK_ACME_CASERVER="$TRAEFIK_ACME_CASERVER"
+    kube-apply "$(dirname "$0")/helm/traefik-config.yaml" K3S_TRAEFIK_DASHBOARD_PORT="$K3S_TRAEFIK_DASHBOARD_PORT" K3S_TRAEFIK_ACME_EMAIL="$K3S_TRAEFIK_ACME_EMAIL" TRAEFIK_ACME_CASERVER="$TRAEFIK_ACME_CASERVER" PROXY_RANGE="$PROXY_RANGE"
 
     zz-log i "Waiting for k3s's helm-controller to apply the Traefik config (creates/updates the job)..."
     for i in $(seq 1 30); do
