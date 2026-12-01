@@ -69,7 +69,8 @@ DIR="$REPO_ROOT/svc-k3s"
     grep -q 'SYSTEM_PROXY_RANGE must be comma separated CIDRs' "$DIR/run.sh"
     grep -q 'PROXY_RANGE="\$PROXY_RANGE"' "$DIR/run.sh"
     [ "$(grep -c 'trustedIPs: \[\${PROXY_RANGE}\]' "$DIR/helm/traefik-config.yaml")" -eq 2 ]
-    run node -e "const i = require('$DIR/package.json').config.inputs.SYSTEM_PROXY_RANGE; process.exit(i && i.required === false ? 0 : 1)"
+    grep -q 'vps-network proxy-range' "$DIR/run.sh"
+    run node -e "const i = require('$DIR/../vps-access/package.json').config.inputs.SYSTEM_PROXY_RANGE; process.exit(i && i.required === false ? 0 : 1)"
     [ "$status" -eq 0 ]
 }
 
@@ -77,7 +78,8 @@ DIR="$REPO_ROOT/svc-k3s"
     grep -q 'node-external-ip: "%s"' "$DIR/run.sh"
     grep -q 'node-ip: "%s"' "$DIR/run.sh"
     grep -q "grep -qs '^node-external-ip:' \"\$k3s_config\"" "$DIR/run.sh"
-    grep -q "SYSTEM_PUBLIC_IP='' vps-network public-ip" "$DIR/run.sh"
+    grep -q 'vps-network node-ip' "$DIR/run.sh"
+    grep -q 'vps-network public-ip' "$DIR/run.sh"
 }
 
 @test "the kubeconfig is owner-only (it holds the cluster admin credentials)" {

@@ -9,7 +9,7 @@ zz-use zz-colors zz-log zz-persist zz-install kube-require kube-apply kube-rollo
 
 up() {
     local service_file=/etc/systemd/system/k3s.service need_install=1 kubeconfig_path=/etc/rancher/k3s/k3s.yaml i
-    local k3s_config=/etc/rancher/k3s/config.yaml k3s_config_changed=0 node_ip=
+    local k3s_config=/etc/rancher/k3s/config.yaml k3s_config_changed=0 node_ip= public_ip= proxy_range=
 
     # --- k3s
     if command -v k3s >/dev/null 2>&1; then
@@ -25,13 +25,13 @@ up() {
 
     # Behind NAT/a load balancer the node only has a private address: tell k3s both, so the node
     # (and ServiceLB) advertises the public one. Keys already in the file are the operator's: kept.
-    if [ -n "${SYSTEM_PUBLIC_IP:-}" ]; then
-        node_ip="$(SYSTEM_PUBLIC_IP='' vps-network public-ip || true)"
-        printf '%s%s' "$SYSTEM_PUBLIC_IP" "$node_ip" | grep -Eq '^[0-9.]+$' ||
-            { zz-log e "SYSTEM_PUBLIC_IP must be an IPv4 address (got '${SYSTEM_PUBLIC_IP}', node address '${node_ip}')." && exit 1; }
+    public_ip="$(vps-network public-ip || true)" node_ip="$(vps-network node-ip || true)"
+    if [ -n "$public_ip" ] && [ "$public_ip" != "$node_ip" ]; then
+        printf '%s%s' "$public_ip" "$node_ip" | grep -Eq '^[0-9.]+$' ||
+            { zz-log e "SYSTEM_PUBLIC_IP must be an IPv4 address (got '${public_ip}', node address '${node_ip}')." && exit 1; }
         mkdir -p /etc/rancher/k3s
         grep -qs '^node-external-ip:' "$k3s_config" ||
-            { printf 'node-external-ip: "%s"\n' "$SYSTEM_PUBLIC_IP" >>"$k3s_config" && k3s_config_changed=1; }
+            { printf 'node-external-ip: "%s"\n' "$public_ip" >>"$k3s_config" && k3s_config_changed=1; }
         [ -z "$node_ip" ] || grep -qs '^node-ip:' "$k3s_config" ||
             { printf 'node-ip: "%s"\n' "$node_ip" >>"$k3s_config" && k3s_config_changed=1; }
     fi
@@ -107,12 +107,13 @@ up() {
 
     # Behind a proxy/load balancer: trust its X-Forwarded-* headers (client IP, https) from these sources only.
     # Validated: it is written into YAML.
-    case "${SYSTEM_PROXY_RANGE:-}" in
-        *[!0-9A-Fa-f:./,]*) zz-log e "SYSTEM_PROXY_RANGE must be comma separated CIDRs like 10.0.0.0/8,203.0.113.7/32 (got '${SYSTEM_PROXY_RANGE}')." && exit 1 ;;
+    proxy_range="$(vps-network proxy-range || true)"
+    case "$proxy_range" in
+        *[!0-9A-Fa-f:./,]*) zz-log e "SYSTEM_PROXY_RANGE must be comma separated CIDRs like 10.0.0.0/8,203.0.113.7/32 (got '${proxy_range}')." && exit 1 ;;
     esac
-    PROXY_RANGE="$(printf '%s' "${SYSTEM_PROXY_RANGE:-}" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')"
+    PROXY_RANGE="$(printf '%s' "$proxy_range" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')"
     # internal-only checks the connection's source, and loopback is in the internal range: a proxy on this host would let the internet through.
-    case ",${SYSTEM_PROXY_RANGE:-}," in
+    case ",${proxy_range}," in
         *",127."* | *",::1"*) zz-log w "SYSTEM_PROXY_RANGE includes loopback: a proxy on this host reaches internal routes as an internal client. Run the proxy off this host." ;;
     esac
 

@@ -25,6 +25,11 @@
         "required": false,
         "default": ""
       },
+      "SYSTEM_PROXY_RANGE": {
+        "description": "Behind a proxy/load balancer: comma list of its CIDRs, whose X-Forwarded-* headers Traefik trusts (empty = none)",
+        "required": false,
+        "default": ""
+      },
       "SYSTEM_PROXY_TLS": {
         "description": "Set to terminated when the proxy in front holds the certificates: no Let's Encrypt resolver on public routes (empty = Traefik issues them)",
         "required": false,

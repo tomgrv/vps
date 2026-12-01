@@ -232,6 +232,33 @@ setup() {
     [ "$output" = "203-0-113-9.nip.io" ]
 }
 
+@test "set-proxy: public-ip, range and tls are validated and persisted, the environment wins, unset-access forgets them" {
+    sh "$SCRIPT" set-proxy public-ip 203.0.113.9
+    sh "$SCRIPT" set-proxy range "10.0.0.0/8,203.0.113.7/32"
+    sh "$SCRIPT" set-proxy tls terminated
+    grep -q '^SYSTEM_PUBLIC_IP=203.0.113.9$' "$work/network.env"
+    run sh "$SCRIPT" public-ip
+    [ "$output" = "203.0.113.9" ]
+    SYSTEM_PUBLIC_IP=198.51.100.1 run sh "$SCRIPT" public-ip
+    [ "$output" = "198.51.100.1" ]
+    run sh "$SCRIPT" proxy-range
+    [ "$output" = "10.0.0.0/8,203.0.113.7/32" ]
+    run sh "$SCRIPT" proxy-tls
+    [ "$output" = "terminated" ]
+    run sh "$SCRIPT" set-proxy range "10.0.0.0/8; evil"
+    [ "$status" -ne 0 ]
+    run sh "$SCRIPT" set-proxy tls maybe
+    [ "$status" -ne 0 ]
+    sh "$SCRIPT" unset-access
+    ! grep -q 'SYSTEM_PUBLIC_IP\|SYSTEM_PROXY' "$work/network.env"
+}
+
+@test "access-route: a saved SYSTEM_PROXY_TLS=terminated also leaves public routes without a Let's Encrypt resolver" {
+    sh "$SCRIPT" set-proxy tls terminated
+    SYSTEM_EXTERNAL_DOMAIN=apps.example.com run sh "$SCRIPT" access-route alpha
+    [[ "$output" == *"route_certresolver=''"* ]]
+}
+
 @test "access-route: SYSTEM_PROXY_TLS=terminated leaves public routes without a Let's Encrypt resolver" {
     SYSTEM_PROXY_TLS=terminated SYSTEM_EXTERNAL_DOMAIN=apps.example.com run sh "$SCRIPT" access-route alpha
     [[ "$output" == *"route_access='public'"* ]]

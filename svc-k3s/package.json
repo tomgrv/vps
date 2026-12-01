@@ -30,16 +30,6 @@
         "required": false,
         "default": "admin@example.com"
       },
-      "SYSTEM_PUBLIC_IP": {
-        "description": "Behind NAT/a load balancer: the public address, set as the k3s node-external-ip (empty = none)",
-        "required": false,
-        "default": ""
-      },
-      "SYSTEM_PROXY_RANGE": {
-        "description": "Behind a proxy/load balancer: comma list of its CIDRs, whose X-Forwarded-* headers Traefik trusts (empty = none)",
-        "required": false,
-        "default": ""
-      },
       "K3S_TRAEFIK_ACME_STAGING": {
         "description": "Use Let's Encrypt's staging environment (true/false)",
         "required": false,
