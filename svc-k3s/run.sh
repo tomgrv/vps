@@ -9,6 +9,7 @@ zz-use zz-colors zz-log zz-persist zz-install kube-require kube-apply kube-rollo
 
 up() {
     local service_file=/etc/systemd/system/k3s.service need_install=1 kubeconfig_path=/etc/rancher/k3s/k3s.yaml i
+    local k3s_config=/etc/rancher/k3s/config.yaml k3s_config_changed=0 node_ip=
 
     # --- k3s
     if command -v k3s >/dev/null 2>&1; then
@@ -22,6 +23,19 @@ up() {
         fi
     fi
 
+    # Behind NAT/a load balancer the node only has a private address: tell k3s both, so the node
+    # (and ServiceLB) advertises the public one. Keys already in the file are the operator's: kept.
+    if [ -n "${SYSTEM_PUBLIC_IP:-}" ]; then
+        node_ip="$(SYSTEM_PUBLIC_IP='' vps-network public-ip || true)"
+        printf '%s%s' "$SYSTEM_PUBLIC_IP" "$node_ip" | grep -Eq '^[0-9.]+$' ||
+            { zz-log e "SYSTEM_PUBLIC_IP must be an IPv4 address (got '${SYSTEM_PUBLIC_IP}', node address '${node_ip}')." && exit 1; }
+        mkdir -p /etc/rancher/k3s
+        grep -qs '^node-external-ip:' "$k3s_config" ||
+            { printf 'node-external-ip: "%s"\n' "$SYSTEM_PUBLIC_IP" >>"$k3s_config" && k3s_config_changed=1; }
+        [ -z "$node_ip" ] || grep -qs '^node-ip:' "$k3s_config" ||
+            { printf 'node-ip: "%s"\n' "$node_ip" >>"$k3s_config" && k3s_config_changed=1; }
+    fi
+
     if [ "$need_install" -eq 1 ]; then
         zz-log i "Installing k3s..."
         INSTALL_K3S_EXEC="server ${K3S_EXTRA_ARGS:-}"
@@ -31,6 +45,8 @@ up() {
     fi
 
     systemd-service up k3s
+    # an already running k3s reads config.yaml only at start
+    [ "$need_install" -eq 1 ] || [ "$k3s_config_changed" -eq 0 ] || systemctl restart k3s
 
     zz-log i "Waiting for k3s node to become Ready..."
     for i in $(seq 1 30); do

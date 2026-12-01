@@ -73,6 +73,13 @@ DIR="$REPO_ROOT/svc-k3s"
     [ "$status" -eq 0 ]
 }
 
+@test "behind NAT: SYSTEM_PUBLIC_IP is written to k3s's config.yaml as node-external-ip, with the private node-ip, never overwriting keys" {
+    grep -q 'node-external-ip: "%s"' "$DIR/run.sh"
+    grep -q 'node-ip: "%s"' "$DIR/run.sh"
+    grep -q "grep -qs '^node-external-ip:' \"\$k3s_config\"" "$DIR/run.sh"
+    grep -q "SYSTEM_PUBLIC_IP='' vps-network public-ip" "$DIR/run.sh"
+}
+
 @test "the kubeconfig is owner-only (it holds the cluster admin credentials)" {
     grep -q 'chmod 600 "\$kubeconfig_path"' "$DIR/run.sh"
     ! grep -q 'chmod 6[4-7][0-7] "\$kubeconfig_path"' "$DIR/run.sh"
