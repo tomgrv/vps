@@ -131,3 +131,10 @@ guard_setup() {
 @test "SSH is always opened on the internal firewalld zone" {
     grep -q 'fw_d internal "\${ssh_port}/tcp"' "$DIR/run.sh"
 }
+
+@test "behind a proxy: the web ports (*_http, *_https) open to SYSTEM_PROXY_RANGE and the internal network only, ufw only" {
+    grep -q 'vps-network proxy-range' "$DIR/run.sh"
+    grep -q 'fw from "\$cidr" to any port "\$port" proto tcp' "$DIR/run.sh"
+    grep -q '\*_http | \*_https' "$DIR/run.sh"
+    grep -q 'SYSTEM_PROXY_RANGE only limits the web ports with ufw' "$DIR/run.sh"
+}

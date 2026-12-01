@@ -9,6 +9,7 @@ zz-use zz-colors zz-log zz-persist zz-install kube-require kube-apply kube-rollo
 
 up() {
     local service_file=/etc/systemd/system/k3s.service need_install=1 kubeconfig_path=/etc/rancher/k3s/k3s.yaml i
+    local k3s_config=/etc/rancher/k3s/config.yaml k3s_config_changed=0 node_ip= public_ip= proxy_range=
 
     # --- k3s
     if command -v k3s >/dev/null 2>&1; then
@@ -22,6 +23,19 @@ up() {
         fi
     fi
 
+    # Behind NAT/a load balancer the node only has a private address: tell k3s both, so the node
+    # (and ServiceLB) advertises the public one. Keys already in the file are the operator's: kept.
+    public_ip="$(vps-network public-ip || true)" node_ip="$(vps-network node-ip || true)"
+    if [ -n "$public_ip" ] && [ "$public_ip" != "$node_ip" ]; then
+        printf '%s%s' "$public_ip" "$node_ip" | grep -Eq '^[0-9.]+$' ||
+            { zz-log e "SYSTEM_PUBLIC_IP must be an IPv4 address (got '${public_ip}', node address '${node_ip}')." && exit 1; }
+        mkdir -p /etc/rancher/k3s
+        grep -qs '^node-external-ip:' "$k3s_config" ||
+            { printf 'node-external-ip: "%s"\n' "$public_ip" >>"$k3s_config" && k3s_config_changed=1; }
+        [ -z "$node_ip" ] || grep -qs '^node-ip:' "$k3s_config" ||
+            { printf 'node-ip: "%s"\n' "$node_ip" >>"$k3s_config" && k3s_config_changed=1; }
+    fi
+
     if [ "$need_install" -eq 1 ]; then
         zz-log i "Installing k3s..."
         INSTALL_K3S_EXEC="server ${K3S_EXTRA_ARGS:-}"
@@ -31,6 +45,8 @@ up() {
     fi
 
     systemd-service up k3s
+    # an already running k3s reads config.yaml only at start
+    [ "$need_install" -eq 1 ] || [ "$k3s_config_changed" -eq 0 ] || systemctl restart k3s
 
     zz-log i "Waiting for k3s node to become Ready..."
     for i in $(seq 1 30); do
@@ -89,8 +105,24 @@ up() {
         TRAEFIK_ACME_CASERVER="https://acme-staging-v02.api.letsencrypt.org/directory"
     fi
 
+    # Behind a proxy/load balancer: trust its X-Forwarded-* headers (client IP, https) from these sources only.
+    # Validated: it is written into YAML.
+    proxy_range="$(vps-network proxy-range || true)"
+    case "$proxy_range" in
+        *[!0-9A-Fa-f:./,]*) zz-log e "SYSTEM_PROXY_RANGE must be comma separated CIDRs like 10.0.0.0/8,203.0.113.7/32 (got '${proxy_range}')." && exit 1 ;;
+    esac
+    PROXY_RANGE="$(printf '%s' "$proxy_range" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')" PROXY_PROTOCOL_RANGE=""
+    if [ "$(vps-network proxy-protocol || true)" = true ]; then
+        [ -n "$proxy_range" ] || { zz-log e "SYSTEM_PROXY_PROTOCOL needs SYSTEM_PROXY_RANGE: the sources allowed to send the PROXY header." && exit 1; }
+        PROXY_PROTOCOL_RANGE="$PROXY_RANGE"
+    fi
+    # internal-only checks the connection's source, and loopback is in the internal range: a proxy on this host would let the internet through.
+    case ",${proxy_range}," in
+        *",127."* | *",::1"*) zz-log w "SYSTEM_PROXY_RANGE includes loopback: a proxy on this host reaches internal routes as an internal client. Run the proxy off this host." ;;
+    esac
+
     zz-log i "Configuring Traefik (public ingress on 80/443, Let's Encrypt, dashboard on ${K3S_TRAEFIK_DASHBOARD_PORT})..."
-    kube-apply "$(dirname "$0")/helm/traefik-config.yaml" K3S_TRAEFIK_DASHBOARD_PORT="$K3S_TRAEFIK_DASHBOARD_PORT" K3S_TRAEFIK_ACME_EMAIL="$K3S_TRAEFIK_ACME_EMAIL" TRAEFIK_ACME_CASERVER="$TRAEFIK_ACME_CASERVER"
+    kube-apply "$(dirname "$0")/helm/traefik-config.yaml" K3S_TRAEFIK_DASHBOARD_PORT="$K3S_TRAEFIK_DASHBOARD_PORT" K3S_TRAEFIK_ACME_EMAIL="$K3S_TRAEFIK_ACME_EMAIL" TRAEFIK_ACME_CASERVER="$TRAEFIK_ACME_CASERVER" PROXY_RANGE="$PROXY_RANGE" PROXY_PROTOCOL_RANGE="$PROXY_PROTOCOL_RANGE"
 
     zz-log i "Waiting for k3s's helm-controller to apply the Traefik config (creates/updates the job)..."
     for i in $(seq 1 30); do

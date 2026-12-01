@@ -65,6 +65,30 @@ DIR="$REPO_ROOT/svc-k3s"
     grep -q 'redirectScheme' "$DIR/helm/redirect-middleware.yaml"
     grep -q 'kube-apply "\$(dirname "\$0")/helm/internal-middleware.yaml"' "$DIR/run.sh"
 }
+@test "behind a proxy: its CIDRs are validated, then trusted for X-Forwarded-* on both entrypoints" {
+    grep -q 'SYSTEM_PROXY_RANGE must be comma separated CIDRs' "$DIR/run.sh"
+    grep -q 'PROXY_RANGE="\$PROXY_RANGE"' "$DIR/run.sh"
+    [ "$(grep -c 'trustedIPs: \[\${PROXY_RANGE}\]' "$DIR/helm/traefik-config.yaml")" -eq 2 ]
+    grep -q 'vps-network proxy-range' "$DIR/run.sh"
+    run node -e "const i = require('$DIR/../vps-access/package.json').config.inputs.SYSTEM_PROXY_RANGE; process.exit(i && i.required === false ? 0 : 1)"
+    [ "$status" -eq 0 ]
+}
+
+@test "behind an L4 load balancer: PROXY protocol is trusted from the proxy range only, and needs it" {
+    [ "$(grep -c 'trustedIPs: \[\${PROXY_PROTOCOL_RANGE}\]' "$DIR/helm/traefik-config.yaml")" -eq 2 ]
+    grep -q 'vps-network proxy-protocol' "$DIR/run.sh"
+    grep -q 'SYSTEM_PROXY_PROTOCOL needs SYSTEM_PROXY_RANGE' "$DIR/run.sh"
+    grep -q 'PROXY_PROTOCOL_RANGE="\$PROXY_PROTOCOL_RANGE"' "$DIR/run.sh"
+}
+
+@test "behind NAT: SYSTEM_PUBLIC_IP is written to k3s's config.yaml as node-external-ip, with the private node-ip, never overwriting keys" {
+    grep -q 'node-external-ip: "%s"' "$DIR/run.sh"
+    grep -q 'node-ip: "%s"' "$DIR/run.sh"
+    grep -q "grep -qs '^node-external-ip:' \"\$k3s_config\"" "$DIR/run.sh"
+    grep -q 'vps-network node-ip' "$DIR/run.sh"
+    grep -q 'vps-network public-ip' "$DIR/run.sh"
+}
+
 @test "the kubeconfig is owner-only (it holds the cluster admin credentials)" {
     grep -q 'chmod 600 "\$kubeconfig_path"' "$DIR/run.sh"
     ! grep -q 'chmod 6[4-7][0-7] "\$kubeconfig_path"' "$DIR/run.sh"

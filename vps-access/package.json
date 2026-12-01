@@ -20,6 +20,26 @@
         "required": false,
         "default": ""
       },
+      "SYSTEM_PUBLIC_IP": {
+        "description": "Address the internet (or the proxy/load balancer/NAT in front) reaches this VPS on, when the VPS only sees a private one (empty = the default route's source)",
+        "required": false,
+        "default": ""
+      },
+      "SYSTEM_PROXY_RANGE": {
+        "description": "Behind a proxy/load balancer: comma list of its CIDRs, whose X-Forwarded-* headers Traefik trusts (empty = none)",
+        "required": false,
+        "default": ""
+      },
+      "SYSTEM_PROXY_PROTOCOL": {
+        "description": "Set to true when the proxy/load balancer sends the PROXY protocol header (needs SYSTEM_PROXY_RANGE); Traefik then keeps the real client IP at L4",
+        "required": false,
+        "default": ""
+      },
+      "SYSTEM_PROXY_TLS": {
+        "description": "Set to terminated when the proxy in front holds the certificates: no Let's Encrypt resolver on public routes (empty = Traefik issues them)",
+        "required": false,
+        "default": ""
+      },
       "SYSTEM_INTERNAL_DOMAIN": {
         "description": "DNS domain of the internal address, for internal services (empty = external)",
         "required": false,

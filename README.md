@@ -119,6 +119,10 @@ need and remembers your answers in `/etc/vps.env`.
 | `K3S_TRAEFIK_ACME_EMAIL`                      | placeholder                              | Let's Encrypt contact email: set a real one                                         |
 | `K3S_TRAEFIK_ACME_STAGING`                    | `true`                                   | `false` for trusted Let's Encrypt certificates                                      |
 | `SYSTEM_EXTERNAL_DOMAIN`                      | nip.io fallback                          | Wildcard DNS domain for apps that need subdomains                                   |
+| `SYSTEM_PUBLIC_IP`                            | default route's source address           | Behind a proxy/load balancer/NAT: the address the internet reaches the VPS on       |
+| `SYSTEM_PROXY_RANGE`                          | unset                                    | Behind a proxy/load balancer: its CIDRs; Traefik trusts their `X-Forwarded-*`       |
+| `SYSTEM_PROXY_PROTOCOL`                       | unset                                    | `true` when the proxy sends the PROXY protocol header (L4 load balancer); needs the range |
+| `SYSTEM_PROXY_TLS`                            | unset                                    | `terminated` when the proxy holds the certificates: no Let's Encrypt on public routes |
 | `<NAME>_PORT`                                 | per step                                 | Override a port for one run, e.g. `COCKPIT_HTTPS_PORT`                              |
 
 To keep a set of inputs in a file instead, use `/etc/vps-setup.env`
@@ -146,6 +150,17 @@ network, so join the same tailnet first. To check from outside,
 `curl -m 5 http://<public-ip>:9083` must time out.
 
 The [`vps-access`](vps-access/README.md) step confirms each service's choice (and the DNS domains) on a terminal.
+
+### Behind a proxy, load balancer or firewall
+
+When the VPS is not directly on the internet (cloud load balancer, NAT, reverse proxy, provider firewall), three things differ:
+
+- **Its address.** The VPS only sees a private address, so tell it the one the internet uses: `SYSTEM_PUBLIC_IP=203.0.113.9`. It feeds the nip.io domain and every summary; point your DNS there too.
+- **Client IP and scheme.** Traefik drops `X-Forwarded-For`/`-Proto` from sources it does not trust, so apps would see the proxy and plain HTTP. Set `SYSTEM_PROXY_RANGE=<proxy CIDRs>` (comma list) and re-run `svc-k3s`.
+- **Real client IP at L4.** A TCP load balancer that does not add headers can send the PROXY protocol instead: `SYSTEM_PROXY_PROTOCOL=true` (with the range). Traefik then **requires** the header from those sources, so enable it on the balancer first.
+- **Certificates.** Let's Encrypt (HTTP-01) works only if the proxy passes port 80 through untouched. If the proxy terminates TLS and holds the certificate, set `SYSTEM_PROXY_TLS=terminated` and public routes request none; re-run the app steps.
+
+With `SYSTEM_PROXY_RANGE` set, `vps-security` (ufw) opens 80/443 only to that range and to the internal network, so the VPS no longer answers the world directly; SSH is unchanged. Set it only when the VPS sees the proxy's own address as the source (not the client's, as with a transparent L4 balancer), or everyone is blocked. Let the proxy and the provider firewall pass TCP 80/443 (and SSH). Internal routes stay internal: the `internal-only` middleware checks the connection's source address, so what arrives through the proxy is refused. Keep the proxy off this host: a local one (source `127.0.0.1`) counts as an internal client.
 
 Every service is reachable one of three ways. Coder, Rancher and the apps pick
 **public or internal, never both**; the private ports are a separate, local access.
@@ -253,7 +268,7 @@ data" field, and follow progress in `/var/log/vps-setup.log`.
 | ------------------------ | ------------------------------------------------------------------------------ | --------------------------- |
 | `/etc/vps-setup.env`     | your settings, shell syntax, read on every run (cloud-init writes it)          | you                         |
 | `/etc/vps.env`           | answers typed in the menu and each step's remembered state (`ZZ_STATE_<step>`) | `zz-setup`                  |
-| `/etc/vps-network.env`   | internal interface and range, external/internal domain, per-app visibility     | `vps-network`, `vps-access` |
+| `/etc/vps-network.env`   | internal interface and range, domains, per-app visibility, public IP and proxy settings | `vps-network`, `vps-access` |
 | `/root/.vps-secrets.env` | generated passwords and keys (mode 600)                                        | `zz-persist -S`             |
 
 Reset one of them by deleting its file (or a key from it); steps never edit the

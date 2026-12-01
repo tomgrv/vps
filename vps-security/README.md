@@ -25,6 +25,7 @@ ufw filters INPUT only. Ports that k3s's ServiceLB (the Traefik dashboard) or Do
 | --- | --- | --- | --- |
 | `ZZ_SECRETS_FILE` | no | `/root/.vps-secrets.env` | Owner-only env file holding the credentials the steps generate |
 | `SYSTEM_SSH_PORT` | no | `22` | SSH port to keep open |
+| `SYSTEM_PROXY_RANGE` | no | _(unset)_ | Set and saved by `vps-access`. Behind a proxy/load balancer (ufw only): the web ports (`*_http`, `*_https`) open to these CIDRs and the internal network instead of everyone; SSH is unchanged. Set it only when the VPS sees the proxy's address as the source |
 | `SYSTEM_ADMIN_PASSWORD` | no | _(unset)_ | Cockpit/console login password for SYSTEM_ADMIN_USER (or root if unset) |
 | `SYSTEM_ADMIN_SSH_KEY` | no | _(unset)_ | Public key to authorize for SYSTEM_ADMIN_USER and root |
 | `SYSTEM_ADMIN_USER` | no | _(unset)_ | Optional non-root sudo user to create |

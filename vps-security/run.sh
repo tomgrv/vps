@@ -34,7 +34,7 @@ fw_d() {
 
 up() {
     local ssh_port admin_home cockpit_user cockpit_password has_key=0 f sshd_dropin ufw_state
-    local name port access note tab spec internal_iface internal_ip
+    local name port access note tab spec internal_iface internal_ip proxy_range cidr
 
     ssh_port="$(vps-network port system_ssh)"
 
@@ -155,11 +155,27 @@ EOF
         zz-log w "${internal_iface} has no IPv4 address yet: private-access ports stay closed."
     fi
 
+    # Behind a proxy/load balancer: the web ports (*_http, *_https) answer it, and the internal
+    # network, not the world. The range is word-split into ufw arguments: charset-checked.
+    proxy_range="$(vps-network proxy-range || true)"
+    case "$proxy_range" in
+        *[!0-9A-Fa-f:./,]*) zz-log e "SYSTEM_PROXY_RANGE must be comma separated CIDRs like 10.0.0.0/8,203.0.113.7/32 (got '${proxy_range}')." && exit 1 ;;
+    esac
+    [ -z "$proxy_range" ] || [ "$firewall" = ufw ] || { zz-log w "SYSTEM_PROXY_RANGE only limits the web ports with ufw: they stay open to everyone on ${firewall}." && proxy_range=""; }
+
     tab="$(printf '\t')"
     while IFS="$tab" read -r name port access note; do
         case "$access" in
             public)
-                if [ "$firewall" = ufw ]; then fw "${port}/tcp" comment "${note:-$name}"; else fw_d public "${port}/tcp"; fi
+                case "${proxy_range:+$name}" in
+                    *_http | *_https)
+                        for cidr in $(printf '%s' "$proxy_range" | tr , ' '); do
+                            fw from "$cidr" to any port "$port" proto tcp comment "${note:-$name} (proxy)"
+                        done
+                        [ -z "$internal_ip" ] || fw in on "$internal_iface" to "$internal_ip" port "$port" proto tcp comment "${note:-$name} (internal network)"
+                        ;;
+                    *) if [ "$firewall" = ufw ]; then fw "${port}/tcp" comment "${note:-$name}"; else fw_d public "${port}/tcp"; fi ;;
+                esac
                 ;;
             private)
                 [ -z "$internal_ip" ] || if [ "$firewall" = firewalld ]; then fw_d internal "${port}/tcp"; else fw in on "$internal_iface" to "$internal_ip" port "$port" proto tcp comment "vps-setup: private-only (${name})"; fi || true

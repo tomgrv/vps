@@ -118,8 +118,20 @@ validate_external() {
     vps-network set-external-domain "$domain"
 }
 
+# persist_proxy: the behind-a-proxy settings given this run are validated and saved for vps-network,
+# so a later run of one step (svc-k3s, an app) still sees them.
+persist_proxy() {
+    local pair value
+
+    for pair in public-ip:SYSTEM_PUBLIC_IP range:SYSTEM_PROXY_RANGE tls:SYSTEM_PROXY_TLS protocol:SYSTEM_PROXY_PROTOCOL; do
+        eval "value=\"\${${pair#*:}:-}\""
+        [ -z "$value" ] || vps-network set-proxy "${pair%%:*}" "$value"
+    done
+}
+
 up() {
     validate_external
+    persist_proxy
     confirm_interface
     confirm_visibility
     confirm_domain External "$(vps-network external-domain)" "$(vps-network public-ip)" set-external-domain

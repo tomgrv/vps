@@ -27,6 +27,9 @@ Public and internal services share Traefik's 80/443. An internal route has the i
 | `K3S_VERSION` | no | _(unset)_ | Pin a k3s version |
 | `K3S_TRAEFIK_ACME_EMAIL` | no | `admin@example.com` | Contact email registered with Let's Encrypt |
 | `K3S_TRAEFIK_ACME_STAGING` | no | `true` | Use Let's Encrypt's staging environment (true/false) |
+| `SYSTEM_PUBLIC_IP` | no | _(unset)_ | Behind NAT/a load balancer; set and saved by `vps-access`. Read here via `vps-network public-ip`: when it differs from the node's own address it is written to `/etc/rancher/k3s/config.yaml` as `node-external-ip`, with that address as `node-ip`. Keys already in the file are kept; k3s restarts when one is added |
+| `SYSTEM_PROXY_RANGE` | no | _(unset)_ | Behind a proxy/load balancer; set and saved by `vps-access`. Comma list of its CIDRs: Traefik trusts their `X-Forwarded-*` headers on 80/443 (client IP, https). Validated; warns on loopback |
+| `SYSTEM_PROXY_PROTOCOL` | no | _(unset)_ | Set and saved by `vps-access`. `true`: Traefik also requires the PROXY protocol header from `SYSTEM_PROXY_RANGE` (L4 load balancer keeping the client IP); fails without a range |
 | `K3S_TRAEFIK_DASHBOARD_PORT` | no | `8088` | Traefik dashboard port (private access only) |
 
 ## Ports and access

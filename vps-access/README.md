@@ -21,7 +21,7 @@ It runs after the internal network (`svc-tailscale`/`svc-cloudflare`) and before
 
 A service that exposes a route declares its default in `config.visibility` of its `package.json` (`public` or `internal`). A service is **public** (server IP, Traefik 80/443) or **internal** (a host on the internal domain, same Traefik 80/443, behind the `internal-only` middleware: only clients of the internal network get through), never both; the private (local) ports are unaffected.
 
-On a terminal, a menu lists every such service: a number cycles it between `public` and `internal`, Enter confirms. An `internal` choice without a internal address is kept `public` with a warning. Answers are saved to `/etc/vps-network.env`; `SYSTEM_INTERNAL_APPS` / `SYSTEM_PUBLIC_APPS` (for unattended runs) win over them. There is no per-app access, host or hostname variable: the apps read the system config.
+On a terminal, a menu lists every such service: a number cycles it between `public` and `internal`, Enter confirms. An `internal` choice without a internal address is kept `public` with a warning. Answers, and `SYSTEM_PUBLIC_IP` / `SYSTEM_PROXY_RANGE` / `SYSTEM_PROXY_TLS` when given, are saved to `/etc/vps-network.env` (the environment still wins; `down` forgets them); `SYSTEM_INTERNAL_APPS` / `SYSTEM_PUBLIC_APPS` (for unattended runs) win over them. There is no per-app access, host or hostname variable: the apps read the system config.
 
 ## Internal interface
 
@@ -58,6 +58,10 @@ Every step summary has the same paragraph (`vps-network summary-block`): a `Publ
 | Variable                 | Required | Default   | Description                                                                                                                                                          |
 | ------------------------ | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SYSTEM_INTERNAL_APPS`   | no       | _(unset)_ | Comma list of the apps served on the internal network only (e.g. `rancher,coder`); overrides the menu and each app's default                                         |
+| `SYSTEM_PUBLIC_IP`       | no       | _(unset)_ | Behind a proxy/load balancer/NAT: the address the internet reaches this VPS on (default: the default route's source). Used for the nip.io fallback and the DNS check |
+| `SYSTEM_PROXY_RANGE`     | no       | _(unset)_ | Behind a proxy/load balancer: comma list of its CIDRs; Traefik trusts their `X-Forwarded-*` headers (used by `svc-k3s`) |
+| `SYSTEM_PROXY_PROTOCOL`  | no       | _(unset)_ | `true` when the proxy/load balancer sends the PROXY protocol header (needs `SYSTEM_PROXY_RANGE`); `svc-k3s` makes Traefik require it from that range |
+| `SYSTEM_PROXY_TLS`       | no       | _(unset)_ | `terminated` when a proxy in front holds the certificates: public routes get no Let's Encrypt resolver |
 | `SYSTEM_PUBLIC_APPS`     | no       | _(unset)_ | Comma list of the apps served on the server IP; overrides the menu and each app's default                                                                            |
 | `SYSTEM_EXTERNAL_DOMAIN` | no       | _(unset)_ | Wildcard DNS domain pointing at this VPS (e.g. `apps.example.com` for `*.apps.example.com`); empty = `<public-ip>.nip.io` fallback. Validated and saved by this step |
 | `SYSTEM_INTERNAL_DOMAIN` | no       | _(unset)_ | Domain pointing at the internal address, for internal services; empty = the external domain                                                                          |
