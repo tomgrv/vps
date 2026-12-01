@@ -123,7 +123,7 @@ validate_external() {
 persist_proxy() {
     local pair value
 
-    for pair in public-ip:SYSTEM_PUBLIC_IP range:SYSTEM_PROXY_RANGE tls:SYSTEM_PROXY_TLS; do
+    for pair in public-ip:SYSTEM_PUBLIC_IP range:SYSTEM_PROXY_RANGE tls:SYSTEM_PROXY_TLS protocol:SYSTEM_PROXY_PROTOCOL; do
         eval "value=\"\${${pair#*:}:-}\""
         [ -z "$value" ] || vps-network set-proxy "${pair%%:*}" "$value"
     done

@@ -60,6 +60,7 @@ Every step summary has the same paragraph (`vps-network summary-block`): a `Publ
 | `SYSTEM_INTERNAL_APPS`   | no       | _(unset)_ | Comma list of the apps served on the internal network only (e.g. `rancher,coder`); overrides the menu and each app's default                                         |
 | `SYSTEM_PUBLIC_IP`       | no       | _(unset)_ | Behind a proxy/load balancer/NAT: the address the internet reaches this VPS on (default: the default route's source). Used for the nip.io fallback and the DNS check |
 | `SYSTEM_PROXY_RANGE`     | no       | _(unset)_ | Behind a proxy/load balancer: comma list of its CIDRs; Traefik trusts their `X-Forwarded-*` headers (used by `svc-k3s`) |
+| `SYSTEM_PROXY_PROTOCOL`  | no       | _(unset)_ | `true` when the proxy/load balancer sends the PROXY protocol header (needs `SYSTEM_PROXY_RANGE`); `svc-k3s` makes Traefik require it from that range |
 | `SYSTEM_PROXY_TLS`       | no       | _(unset)_ | `terminated` when a proxy in front holds the certificates: public routes get no Let's Encrypt resolver |
 | `SYSTEM_PUBLIC_APPS`     | no       | _(unset)_ | Comma list of the apps served on the server IP; overrides the menu and each app's default                                                                            |
 | `SYSTEM_EXTERNAL_DOMAIN` | no       | _(unset)_ | Wildcard DNS domain pointing at this VPS (e.g. `apps.example.com` for `*.apps.example.com`); empty = `<public-ip>.nip.io` fallback. Validated and saved by this step |

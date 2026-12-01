@@ -2,9 +2,10 @@
 # Let's Encrypt, and the dashboard on a private port. Internal services differ only by
 # host and by the "internal-only" middleware (internal-middleware.yaml). The client address
 # must reach Traefik for that middleware to work, hence externalTrafficPolicy: Local.
-# ${K3S_TRAEFIK_DASHBOARD_PORT}, ${K3S_TRAEFIK_ACME_EMAIL}, ${TRAEFIK_ACME_CASERVER} and ${PROXY_RANGE}
-# (quoted CIDRs of the proxy/load balancer in front, empty = none: its X-Forwarded-* headers are
-# then kept instead of dropped) are filled in by run.sh.
+# ${K3S_TRAEFIK_DASHBOARD_PORT}, ${K3S_TRAEFIK_ACME_EMAIL}, ${TRAEFIK_ACME_CASERVER} and ${PROXY_RANGE} and ${PROXY_PROTOCOL_RANGE}
+# (quoted CIDRs of the proxy/load balancer in front, empty = none: its X-Forwarded-* headers are then
+# kept instead of dropped; the second is the same list when it also sends the PROXY protocol header,
+# which Traefik then requires from those sources) are filled in by run.sh.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -16,9 +17,13 @@ spec:
           web:
             forwardedHeaders:
               trustedIPs: [${PROXY_RANGE}]
+            proxyProtocol:
+              trustedIPs: [${PROXY_PROTOCOL_RANGE}]
           websecure:
             forwardedHeaders:
               trustedIPs: [${PROXY_RANGE}]
+            proxyProtocol:
+              trustedIPs: [${PROXY_PROTOCOL_RANGE}]
           traefik:
             port: 9000
             expose:

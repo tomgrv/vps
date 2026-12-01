@@ -6,7 +6,8 @@
 #   node-ip                         this host's own address: the default route's source
 #   proxy-range                     CIDRs of the proxy/load balancer in front (SYSTEM_PROXY_RANGE; env, else saved)
 #   proxy-tls                       'terminated' when that proxy holds the certificates (SYSTEM_PROXY_TLS; env, else saved)
-#   set-proxy public-ip|range|tls <value>   validate and persist one of the three (vps-access)
+#   proxy-protocol                  'true' when the proxy sends the PROXY protocol header (SYSTEM_PROXY_PROTOCOL; env, else saved)
+#   set-proxy public-ip|range|tls|protocol <value>   validate and persist one of the three (vps-access)
 #   internal-interface               interface carrying the internal network (private-port services)
 #   internal-address                 its first IPv4 address (empty until it has one)
 #   summary-host                    that address, else <internal-ip>, for the summaries
@@ -40,7 +41,7 @@ zz-use zz-colors zz-log zz-args zz-persist ws-list
 # --- arguments
 eval "$(
     zz-args "Network facts and state of this VPS" "$0" "$@" <<help
-- command command public-ip, node-ip, proxy-range, proxy-tls, set-proxy, internal-interface, internal-address, summary-host, external-domain, access-domain, internal-domain, internal-range, access-route, summary-block, visibility, visibilities, set-visibility, set-internal-domain, unset-access, port, ports, set-internal-interface, unset-internal-interface, set-external-domain, registry-url, set-registry-url, unset-registry-url, verify, reapply-guard
+- command command public-ip, node-ip, proxy-range, proxy-tls, proxy-protocol, set-proxy, internal-interface, internal-address, summary-host, external-domain, access-domain, internal-domain, internal-range, access-route, summary-block, visibility, visibilities, set-visibility, set-internal-domain, unset-access, port, ports, set-internal-interface, unset-internal-interface, set-external-domain, registry-url, set-registry-url, unset-registry-url, verify, reapply-guard
 # params params Arguments of the command
 help
 )"
@@ -103,7 +104,7 @@ get_public_ip() {
     printf '%s' "${ip:-$(get_node_ip)}"
 }
 
-# set_proxy <public-ip|range|tls> <value>: validate and persist one behind-a-proxy setting.
+# set_proxy <public-ip|range|tls|protocol> <value>: validate and persist one behind-a-proxy setting.
 set_proxy() {
     local var pattern
 
@@ -111,7 +112,8 @@ set_proxy() {
         public-ip) var=SYSTEM_PUBLIC_IP pattern='^[0-9.]+$' ;;
         range) var=SYSTEM_PROXY_RANGE pattern='^[0-9A-Fa-f:./,]+$' ;;
         tls) var=SYSTEM_PROXY_TLS pattern='^terminated$' ;;
-        *) echo "usage: vps-network set-proxy public-ip|range|tls <value>" >&2 && return 1 ;;
+        protocol) var=SYSTEM_PROXY_PROTOCOL pattern='^true$' ;;
+        *) echo "usage: vps-network set-proxy public-ip|range|tls|protocol <value>" >&2 && return 1 ;;
     esac
     printf '%s\n' "$2" | grep -Eq "$pattern" || { zz-log e "vps-network: invalid ${var} '${2}' (expected ${pattern})." && return 1; }
     zz-persist -f "$state_file" "$var" "$2"
@@ -354,7 +356,8 @@ public-ip) get_public_ip ;;
 node-ip) get_node_ip ;;
 proxy-range) get_setting SYSTEM_PROXY_RANGE ;;
 proxy-tls) get_setting SYSTEM_PROXY_TLS ;;
-set-proxy) set_proxy "${1:?usage: vps-network set-proxy public-ip|range|tls <value>}" "${2:?usage: vps-network set-proxy public-ip|range|tls <value>}" ;;
+proxy-protocol) get_setting SYSTEM_PROXY_PROTOCOL ;;
+set-proxy) set_proxy "${1:?usage: vps-network set-proxy public-ip|range|tls|protocol <value>}" "${2:?usage: vps-network set-proxy public-ip|range|tls|protocol <value>}" ;;
 internal-interface) get_internal_interface ;;
 internal-address) get_internal_address ;;
 summary-host)
@@ -388,7 +391,7 @@ set-visibility)
     ;;
 set-internal-domain) zz-persist -f "$access_file" SYSTEM_INTERNAL_DOMAIN "${1:?usage: vps-network set-internal-domain <domain>}" ;;
 unset-access)
-    [ ! -f "$access_file" ] || zz-persist -q -f "$access_file" -u "SYSTEM_INTERNAL_DOMAIN SYSTEM_PUBLIC_IP SYSTEM_PROXY_RANGE SYSTEM_PROXY_TLS $(sed -n 's/^\(SYSTEM_ACCESS_[A-Z0-9_]*\)=.*/\1/p' "$access_file" | tr '\n' ' ')"
+    [ ! -f "$access_file" ] || zz-persist -q -f "$access_file" -u "SYSTEM_INTERNAL_DOMAIN SYSTEM_PUBLIC_IP SYSTEM_PROXY_RANGE SYSTEM_PROXY_TLS SYSTEM_PROXY_PROTOCOL $(sed -n 's/^\(SYSTEM_ACCESS_[A-Z0-9_]*\)=.*/\1/p' "$access_file" | tr '\n' ' ')"
     ;;
 set-external-domain) zz-persist -f "$external_file" SYSTEM_EXTERNAL_DOMAIN "${1:?usage: vps-network set-external-domain <domain>}" ;;
 registry-url) get_registry_url ;;
@@ -402,7 +405,7 @@ reapply-guard)
     systemctl restart vps-private-ports-guard.service 2>/dev/null || true
     ;;
 *)
-    zz-log e "Unknown command '$command' (public-ip, node-ip, proxy-range, proxy-tls, set-proxy, internal-interface, internal-address, summary-host, external-domain, access-domain, internal-domain, internal-range, access-route, summary-block, visibility, visibilities, set-visibility, set-internal-domain, unset-access, port, ports, set-internal-interface, unset-internal-interface, set-external-domain, registry-url, set-registry-url, unset-registry-url, verify, reapply-guard)"
+    zz-log e "Unknown command '$command' (public-ip, node-ip, proxy-range, proxy-tls, proxy-protocol, set-proxy, internal-interface, internal-address, summary-host, external-domain, access-domain, internal-domain, internal-range, access-route, summary-block, visibility, visibilities, set-visibility, set-internal-domain, unset-access, port, ports, set-internal-interface, unset-internal-interface, set-external-domain, registry-url, set-registry-url, unset-registry-url, verify, reapply-guard)"
     exit 1
     ;;
 esac

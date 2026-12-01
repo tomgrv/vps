@@ -30,6 +30,11 @@
         "required": false,
         "default": ""
       },
+      "SYSTEM_PROXY_PROTOCOL": {
+        "description": "Set to true when the proxy/load balancer sends the PROXY protocol header (needs SYSTEM_PROXY_RANGE); Traefik then keeps the real client IP at L4",
+        "required": false,
+        "default": ""
+      },
       "SYSTEM_PROXY_TLS": {
         "description": "Set to terminated when the proxy in front holds the certificates: no Let's Encrypt resolver on public routes (empty = Traefik issues them)",
         "required": false,

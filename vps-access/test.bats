@@ -58,6 +58,6 @@ DIR="$REPO_ROOT/vps-access"
 @test "SYSTEM_PUBLIC_IP, SYSTEM_PROXY_RANGE and SYSTEM_PROXY_TLS are saved by this step for vps-network, and optional" {
     grep -q '^persist_proxy() {' "$DIR/run.sh"
     grep -q 'vps-network set-proxy' "$DIR/run.sh"
-    run node -e "const i = require('$DIR/package.json').config.inputs; process.exit(['SYSTEM_PUBLIC_IP','SYSTEM_PROXY_RANGE','SYSTEM_PROXY_TLS'].every(k => i[k] && i[k].required === false) ? 0 : 1)"
+    run node -e "const i = require('$DIR/package.json').config.inputs; process.exit(['SYSTEM_PUBLIC_IP','SYSTEM_PROXY_RANGE','SYSTEM_PROXY_TLS','SYSTEM_PROXY_PROTOCOL'].every(k => i[k] && i[k].required === false) ? 0 : 1)"
     [ "$status" -eq 0 ]
 }

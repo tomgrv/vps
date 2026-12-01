@@ -74,6 +74,13 @@ DIR="$REPO_ROOT/svc-k3s"
     [ "$status" -eq 0 ]
 }
 
+@test "behind an L4 load balancer: PROXY protocol is trusted from the proxy range only, and needs it" {
+    [ "$(grep -c 'trustedIPs: \[\${PROXY_PROTOCOL_RANGE}\]' "$DIR/helm/traefik-config.yaml")" -eq 2 ]
+    grep -q 'vps-network proxy-protocol' "$DIR/run.sh"
+    grep -q 'SYSTEM_PROXY_PROTOCOL needs SYSTEM_PROXY_RANGE' "$DIR/run.sh"
+    grep -q 'PROXY_PROTOCOL_RANGE="\$PROXY_PROTOCOL_RANGE"' "$DIR/run.sh"
+}
+
 @test "behind NAT: SYSTEM_PUBLIC_IP is written to k3s's config.yaml as node-external-ip, with the private node-ip, never overwriting keys" {
     grep -q 'node-external-ip: "%s"' "$DIR/run.sh"
     grep -q 'node-ip: "%s"' "$DIR/run.sh"

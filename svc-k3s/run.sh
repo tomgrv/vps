@@ -111,14 +111,18 @@ up() {
     case "$proxy_range" in
         *[!0-9A-Fa-f:./,]*) zz-log e "SYSTEM_PROXY_RANGE must be comma separated CIDRs like 10.0.0.0/8,203.0.113.7/32 (got '${proxy_range}')." && exit 1 ;;
     esac
-    PROXY_RANGE="$(printf '%s' "$proxy_range" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')"
+    PROXY_RANGE="$(printf '%s' "$proxy_range" | sed 's/[^,][^,]*/"&"/g; s/,/, /g')" PROXY_PROTOCOL_RANGE=""
+    if [ "$(vps-network proxy-protocol || true)" = true ]; then
+        [ -n "$proxy_range" ] || { zz-log e "SYSTEM_PROXY_PROTOCOL needs SYSTEM_PROXY_RANGE: the sources allowed to send the PROXY header." && exit 1; }
+        PROXY_PROTOCOL_RANGE="$PROXY_RANGE"
+    fi
     # internal-only checks the connection's source, and loopback is in the internal range: a proxy on this host would let the internet through.
     case ",${proxy_range}," in
         *",127."* | *",::1"*) zz-log w "SYSTEM_PROXY_RANGE includes loopback: a proxy on this host reaches internal routes as an internal client. Run the proxy off this host." ;;
     esac
 
     zz-log i "Configuring Traefik (public ingress on 80/443, Let's Encrypt, dashboard on ${K3S_TRAEFIK_DASHBOARD_PORT})..."
-    kube-apply "$(dirname "$0")/helm/traefik-config.yaml" K3S_TRAEFIK_DASHBOARD_PORT="$K3S_TRAEFIK_DASHBOARD_PORT" K3S_TRAEFIK_ACME_EMAIL="$K3S_TRAEFIK_ACME_EMAIL" TRAEFIK_ACME_CASERVER="$TRAEFIK_ACME_CASERVER" PROXY_RANGE="$PROXY_RANGE"
+    kube-apply "$(dirname "$0")/helm/traefik-config.yaml" K3S_TRAEFIK_DASHBOARD_PORT="$K3S_TRAEFIK_DASHBOARD_PORT" K3S_TRAEFIK_ACME_EMAIL="$K3S_TRAEFIK_ACME_EMAIL" TRAEFIK_ACME_CASERVER="$TRAEFIK_ACME_CASERVER" PROXY_RANGE="$PROXY_RANGE" PROXY_PROTOCOL_RANGE="$PROXY_PROTOCOL_RANGE"
 
     zz-log i "Waiting for k3s's helm-controller to apply the Traefik config (creates/updates the job)..."
     for i in $(seq 1 30); do

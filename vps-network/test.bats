@@ -236,6 +236,7 @@ setup() {
     sh "$SCRIPT" set-proxy public-ip 203.0.113.9
     sh "$SCRIPT" set-proxy range "10.0.0.0/8,203.0.113.7/32"
     sh "$SCRIPT" set-proxy tls terminated
+    sh "$SCRIPT" set-proxy protocol true
     grep -q '^SYSTEM_PUBLIC_IP=203.0.113.9$' "$work/network.env"
     run sh "$SCRIPT" public-ip
     [ "$output" = "203.0.113.9" ]
@@ -245,6 +246,10 @@ setup() {
     [ "$output" = "10.0.0.0/8,203.0.113.7/32" ]
     run sh "$SCRIPT" proxy-tls
     [ "$output" = "terminated" ]
+    run sh "$SCRIPT" proxy-protocol
+    [ "$output" = "true" ]
+    run sh "$SCRIPT" set-proxy protocol false
+    [ "$status" -ne 0 ]
     run sh "$SCRIPT" set-proxy range "10.0.0.0/8; evil"
     [ "$status" -ne 0 ]
     run sh "$SCRIPT" set-proxy tls maybe
